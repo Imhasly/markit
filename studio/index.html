@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarkIt · CAD review</title><link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><img class="brand-symbol" src="/Draftmark.ico" alt="">MarkIt</div>
+    <span class="divider"></span>
+    <select id="library" aria-label="Review library"></select>
+    <div class="actions"><button id="import">Import CAD</button><button id="snip">Snip</button><button id="export" class="primary">Export review <span aria-hidden="true">↗</span></button></div>
+  </header>
+  <main>
+    <aside class="rail"><div class="side-head"><h2>Views</h2><span class="count" id="view-count"></span></div>
+      <nav id="views" aria-label="Model views"></nav><button class="add" id="add">＋ Add images</button>
+    </aside>
+    <section class="workspace">
+      <div class="canvas-heading"><h1 id="angle">Review canvas</h1><div class="view-actions"><button class="quiet" id="rename" title="Rename this view">Rename view</button></div></div>
+      <div class="tools" role="toolbar" aria-label="Markup tools">
+        <button data-tool="Select">Select</button><button data-tool="Pin">Pin</button><button data-tool="Highlight">Highlight</button><button data-tool="Arrow">Arrow</button><button data-tool="Text">Text</button>
+        <button id="more" aria-haspopup="true">More ▾</button><span class="tool-divider"></span><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+      </div>
+      <div id="board"><canvas id="canvas" tabindex="0" aria-label="CAD drawing. Numbered colored badges match the change list."></canvas><div id="canvas-empty">Import CAD or snip a view to begin.</div></div>
+      <div class="canvas-foot"><button id="ink" class="quiet"><span class="ink-dot"></span><span id="ink-label">Auto color</span> ▾</button>
+        <div class="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit" title="Fit complete view">Fit</button><button id="plus" aria-label="Zoom in">+</button></div>
+      </div>
+    </section>
+    <aside class="notes"><div class="side-head"><h2>Changes on this view</h2><span class="count" id="mark-count"></span></div>
+      <div id="marks"></div><div class="overall"><label for="brief">Whole-review note</label><textarea id="brief" rows="3" placeholder="Instructions that apply to every view…"></textarea></div>
+    </aside>
+  </main>
+  <footer><button id="delivery" class="quiet"><span class="live"></span><span>Listening for CAD</span></button><span id="status" role="status">Opening library…</span></footer>
+  <div id="menu" class="menu" hidden></div>
+  <dialog id="modal"><div id="dialog-body"></div></dialog>
+  <input id="cad-files" type="file" multiple accept=".stl,.png,.jpg,.jpeg,.bmp,.tif,.tiff" hidden>
+  <input id="images" type="file" multiple accept="image/*" hidden>
+  <script src="/studio.js"></script>
+</body>
+</html>

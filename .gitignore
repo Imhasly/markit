@@ -1,0 +1,11 @@
+/Reviews/
+/StudioData/
+/Exports/
+/studio/examples/
+/last-review.txt
+/Studio preview.png
+/build/
+*.exe
+*.lnk
+__pycache__/
+*.pyc
