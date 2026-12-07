@@ -4,7 +4,9 @@ MarkIt turns a snip of your CAD window into a numbered change request that paste
 
 ![MarkIt with its example open: a sample bracket with changes marked on it](preview.png)
 
-Double-click **MarkIt** on your Windows Desktop, click its row in **Productivity Tools**, or run **MarkIt.pyw** from this folder. The editor runs locally on the installed Windows Python 3.12 with Tk and Pillow. It reads your images and drafts directly from disk and opens no network connection. The **Draftmark.exe** publisher captures Onshape and STL views. MarkIt stores editable notes in **StudioData** and exported packets in **Exports**.
+To start MarkIt from a plain clone of this repository, install Python 3.12 for Windows from python.org (it includes Tk and the `py` launcher), run `py -3.12 -m pip install Pillow` once, then run `pyw -3.12 .\MarkIt.pyw` in PowerShell from this folder. Installed with the Productivity Tools suite, MarkIt also has a row in **Productivity Tools** that starts it. The editor runs locally on the installed Windows Python 3.12 with Tk and Pillow. It reads your images and drafts directly from disk and opens no network connection. The **Draftmark.exe** publisher captures Onshape and STL views (see **Build from source**).
+
+MarkIt keeps everything it saves in this folder: the MarkIts and their views in **Reviews**, editable notes in **StudioData** and exported packets in **Exports**. Deleting the MarkIt folder deletes them, so to keep your work, copy those three folders somewhere else first.
 
 The first time it opens, MarkIt shows an example: a drawn bracket in three views with four changes marked on it. Pictures you add while the example is open start a MarkIt of their own, so they never mix with the example's changes.
 
@@ -64,13 +66,13 @@ A Claude Code session with access to this folder can run the publisher itself to
 
 ## Build from source
 
-**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **build/Draftmark.exe** using the Windows .NET Framework compiler.
+**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead.
 
-On a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder.
+On a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder. Windows does not run a `.ps1` file directly by default, so the build goes through `powershell -ExecutionPolicy Bypass -File`, which changes no setting.
 
 ```powershell
 py -3.12 -m pip install Pillow
-.\Build.ps1 -OutputPath .\Draftmark.exe
+powershell -ExecutionPolicy Bypass -File ".\Build.ps1"
 pyw -3.12 .\MarkIt.pyw
 ```
 

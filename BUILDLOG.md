@@ -102,3 +102,16 @@ MarkIt has a new icon: a snip frame of three green corner brackets whose fourth 
 | Browser client | `tests/studio_check.py` passed all 17 checks, and the page showed the icon beside the name. After the small frames were redrawn, the local service was checked again: it returns the new icon file unchanged. |
 
 Not exercised: the taskbar, Alt+Tab and the desktop shortcut showing the new icon on screen (the windows were kept off screen); the publisher's window opened for real (its header was drawn off screen); Windows' icon cache, which can go on showing the earlier icon for a shortcut until it refreshes; and the editor's own title bar at 125%, where Tk shows the 16-pixel frame enlarged to 20 pixels rather than the 20-pixel frame (seen in the capture; left as it is).
+
+## 2026-12-07 · The publisher builds where the editor looks
+
+**Build.ps1** run with no options wrote **Draftmark.exe** into **build**, but the editor and the browser client run the **Draftmark.exe** in the MarkIt folder itself, so a build made that way left STL and Onshape imports unavailable. Its default is now the MarkIt folder. `-OutputPath` still writes the program anywhere else. The README says so, and its build command now goes through `powershell -ExecutionPolicy Bypass -File`, because Windows does not run a `.ps1` file directly by default. The README also opens with how to start MarkIt from a plain clone, in place of a desktop shortcut that nothing in this repository makes, and says that **Reviews**, **StudioData** and **Exports** are kept in the MarkIt folder, so deleting the folder deletes them.
+
+| Verified | Result |
+| --- | --- |
+| Parser | PowerShell's parser read the changed **Build.ps1** with no errors. |
+| Default build | In a copy of the repository's files, `powershell -ExecutionPolicy Bypass -File` with the full path of **Build.ps1** and no options returned exit code 0 and wrote **Draftmark.exe** in the copy's own folder, with no **build** folder. The README's command, run as written from the copy's folder, did the same. |
+| Publisher | The new **Draftmark.exe** ran: given an unknown option it printed its usage line, beginning `MarkIt:`, and returned exit code 1. |
+| Another place | `-OutputPath` naming a file in another folder whose name holds a space wrote **Draftmark.exe** there, and that program printed the same usage line and returned exit code 1. |
+
+Not exercised: the editor itself, whose code is unchanged, and an STL or Onshape import through the new build.
