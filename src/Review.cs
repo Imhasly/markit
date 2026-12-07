@@ -45,7 +45,10 @@ namespace Draftmark {
     }
     internal static class Library {
         public static string Home = AppDomain.CurrentDomain.BaseDirectory;
-        public static string Root { get { return Path.Combine(Home, "Reviews"); } }
+        // What MarkIt saves is kept in Documents\Productivity Tools\MarkIt, not beside the program. The editor works the
+        // same folder out (saved_files in studio/server.py). MARKIT_FILES gives both another folder, with its full path.
+        public static string Files = String.IsNullOrEmpty(Environment.GetEnvironmentVariable("MARKIT_FILES")) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Productivity Tools", "MarkIt") : Environment.GetEnvironmentVariable("MARKIT_FILES");
+        public static string Root { get { return Path.Combine(Files, "Reviews"); } }
         public static string Folder(Review r) { return Path.Combine(Root, r.Id); }
         public static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024, RecursionLimit = 64 }; }
         public static void AtomicText(string file, string text) {

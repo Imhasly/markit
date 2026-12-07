@@ -303,7 +303,7 @@ namespace Draftmark {
         async void Export() {
             if(active==null || busy) return;
             busy=true;Enabled=false;UseWaitCursor=true;status.Text="Writing review…";Update();
-            try {Flush();var r=active;var p=await Task.Run(()=>Exporter.Write(r,Path.Combine(Library.Home,"Exports")));Enabled=true;UseWaitCursor=false;status.Text="Review exported";Exporter.ShowResult(this,p);}
+            try {Flush();var r=active;var p=await Task.Run(()=>Exporter.Write(r,Path.Combine(Library.Files,"Exports")));Enabled=true;UseWaitCursor=false;status.Text="Review exported";Exporter.ShowResult(this,p);}
             catch(Exception e) {Error(e);status.Text="Export stopped";} finally {Enabled=true;busy=false;UseWaitCursor=false;}
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {

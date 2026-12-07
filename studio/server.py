@@ -27,9 +27,24 @@ from PIL import Image
 
 APP = Path(__file__).resolve().parents[1]
 STATIC = APP / "studio"
-REVIEWS = APP / "Reviews"
-DATA = APP / "StudioData"
-EXPORTS = APP / "Exports"
+
+
+def saved_files():
+    """Where MarkIt keeps what it saves for you: Documents\\Productivity Tools\\MarkIt, wherever Windows has put
+    Documents, with the other Productivity Tools' files and not in the folder the program is in. The publisher
+    works the same folder out for itself (Library.Files in src/Review.cs). The environment variable MARKIT_FILES
+    gives both of them another folder, with its full path, for trying MarkIt out away from your own MarkIts."""
+    if os.environ.get("MARKIT_FILES"):
+        return Path(os.environ["MARKIT_FILES"])
+    documents = ctypes.create_unicode_buffer(260)
+    ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, documents)  # 5: the Documents folder
+    return Path(documents.value, "Productivity Tools", "MarkIt")
+
+
+FILES = saved_files()
+REVIEWS = FILES / "Reviews"
+DATA = FILES / "StudioData"
+EXPORTS = FILES / "Exports"
 PORT = 48761
 ORIGIN = f"http://127.0.0.1:{PORT}"
 TOKEN = secrets.token_urlsafe(32)
@@ -88,6 +103,55 @@ class Conflict(Exception):
 def source_folder(rid):
     # Examples ship with Studio and are independent of the native CAD delivery queue.
     return (STATIC / "examples" if rid.startswith("example-") else REVIEWS) / ident(rid)
+
+
+def moves(item, folder):
+    """Whether item went into folder. Within one drive a move happens whole or not at all, and it replaces nothing."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        item.rename(folder / item.name)
+        return True
+    except OSError:
+        return False
+
+
+def bring_earlier_work():
+    """MarkIt used to save in its own folder. What is still there moves to where it saves now. Returns how many
+    items could not move, because they are on another drive or open in another program. Those stay where they
+    are, whole, and are tried again the next time MarkIt starts. With MARKIT_FILES set nothing is moved: that
+    folder is for trying MarkIt out, and what you have saved stays out of it."""
+    left = 0
+    if os.environ.get("MARKIT_FILES"):
+        return left
+    # StudioData goes first. A MarkIt keeps its notes and the views added to it there, under its own name, and must
+    # not arrive without them: while they wait in the old place, it waits with them.
+    for name, new in (("StudioData", DATA), ("Reviews", REVIEWS), ("Exports", EXPORTS)):
+        old = APP / name
+        if old == new or not old.is_dir():
+            continue
+        try:
+            for item in old.iterdir():
+                # A name that starts with a dot is still being written. A name already taken there is left, not replaced.
+                if item.name.startswith(".") or (new / item.name).exists():
+                    continue
+                waits = name == "Reviews" and (APP / "StudioData" / item.name).exists()
+                # Nothing moves to a folder Windows could not name in full, which is what a missing Documents gives.
+                if waits or not new.is_absolute() or not moves(item, new):
+                    left += 1
+            old.rmdir()  # it goes only once it is empty
+        except OSError:
+            pass
+    return left
+
+
+def published(output):
+    """The id of the MarkIt the publisher has just written, from the folder it prints."""
+    rid = ident(Path(output.strip()).name)
+    if not (REVIEWS / rid / "review.json").is_file():
+        # A Draftmark.exe built before MarkIt's files moved to Documents still writes beside itself.
+        raise ValueError("MarkIt's publisher, Draftmark.exe, saved these views where the editor does not look. "
+                         "It was built from an earlier version of MarkIt: build it again with Build.ps1, in MarkIt's folder.")
+    return rid
 
 
 def checked(q):
@@ -166,8 +230,7 @@ def import_cad(q):
                          creationflags=subprocess.CREATE_NO_WINDOW)
     if run.returncode:
         raise ValueError(run.stderr.strip() or "CAD import failed.")
-    rid = Path(run.stdout.strip()).name
-    return {"id": ident(rid)}
+    return {"id": published(run.stdout)}
 
 
 def make_packet(q):
@@ -184,7 +247,7 @@ def sheet_name(index, view):
 
 
 def write_packet(review, images, brief):
-    EXPORTS.mkdir(exist_ok=True)
+    EXPORTS.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
     folder = EXPORTS / ("Review - " + safe_name(review["Title"]) + " " + time.strftime("%Y-%m-%d %H-%M-%S") + " " + token[:5])
     with tempfile.TemporaryDirectory(dir=EXPORTS) as temp:
@@ -398,6 +461,7 @@ def main():
         if "--serve" not in sys.argv:
             open_studio()
         return
+    bring_earlier_work()
     if "--serve" not in sys.argv:
         open_studio()
     server.serve_forever()

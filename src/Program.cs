@@ -22,7 +22,7 @@ namespace Draftmark {
             if(args.Length>0) {
                 try {
                     if(args.Length==2 && args[0]=="--export") {
-                        var review=Library.Load(args[1]);var packet=Exporter.Write(review,Path.Combine(Library.Home,"Exports"));
+                        var review=Library.Load(args[1]);var packet=Exporter.Write(review,Path.Combine(Library.Files,"Exports"));
                         Console.WriteLine(packet.DirectoryPath);return 0;
                     }
                     if(args[0]!="--publish") throw new ArgumentException("Usage: Draftmark.exe --publish [--title NAME] [--source REFERENCE] model.stl | ONSHAPE_TAB_URL | images...");

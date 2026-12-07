@@ -1,11 +1,14 @@
 """Exercise the native editor against an isolated synthetic review."""
 import copy
 import ctypes
+import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -19,6 +22,8 @@ from sample_review import write_review
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from studio import desktop, drawing, logo, server as store
+
+WIRED=(store.FILES,store.REVIEWS,store.DATA,store.EXPORTS)  # as the editor uses them, before any check points them elsewhere
 
 
 def write(app,note):
@@ -710,9 +715,179 @@ def check_first_run(writable=True):
             close(root)
 
 
+def listing(*folders):
+    """Every file and folder under the given folders, and what each file holds."""
+    return {str(p):p.read_bytes() if p.is_file() else None for folder in folders for p in sorted(folder.rglob("*"))}
+
+
+def check_saved_files():
+    """What MarkIt saves goes to Documents\\Productivity Tools\\MarkIt, or to the folder MARKIT_FILES names. Work that an
+    earlier version left in the program's own folder moves there before the window opens. Each MarkIt moves whole,
+    nothing is replaced, and what cannot move is reported. With MARKIT_FILES set, nothing moves."""
+    with patch.dict(os.environ):
+        os.environ.pop("MARKIT_FILES",None)
+        # The publisher asks .NET for Documents, and so does Windows PowerShell: the editor must name the same folder.
+        documents=subprocess.run(["powershell","-NoProfile","-Command",
+                                  "[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetFolderPath('MyDocuments')"],
+                                 capture_output=True,encoding="utf-8-sig",check=True).stdout.strip()
+        assert documents and store.saved_files()==Path(documents,"Productivity Tools","MarkIt")
+        os.environ["MARKIT_FILES"]=r"D:\Somewhere else\MarkIt files"
+        assert store.saved_files()==Path(r"D:\Somewhere else\MarkIt files")
+    assert WIRED[0]==store.saved_files() and WIRED[1:]==(WIRED[0]/"Reviews",WIRED[0]/"StudioData",WIRED[0]/"Exports")
+    with patch.dict(os.environ),tempfile.TemporaryDirectory(prefix="draftmark-move-") as tmp:
+        os.environ.pop("MARKIT_FILES",None)  # set, it would keep everything below from moving: see the end
+        home,files=Path(tmp)/"program",Path(tmp)/"Documents"/"Productivity Tools"/"MarkIt"
+        store.REVIEWS,store.DATA,store.EXPORTS=files/"Reviews",files/"StudioData",files/"Exports"
+        # Nothing has been saved yet, so not even the MarkIt folder is there: an export makes it, and so does opening the exports folder.
+        packet=Path(store.write_packet({"Title":"First","Views":[]},[],"Nothing to change.")["path"])
+        assert packet.parent==store.EXPORTS and (packet/"Change request.txt").is_file()
+        shutil.rmtree(files)
+        with patch.object(desktop.os,"startfile") as shown:
+            desktop.Desktop.open_exports(SimpleNamespace(packet=None))
+        shown.assert_called_once_with(store.EXPORTS)
+        assert store.EXPORTS.is_dir()
+        with patch.object(store,"APP",files):  # told to save in the program's own folder, MarkIt leaves even an empty folder alone
+            assert store.bring_earlier_work()==0 and store.EXPORTS.is_dir()
+        shutil.rmtree(files)
+        def earlier(name,title=None):
+            """A MarkIt as an earlier version left it beside the program, with its notes if it has a new title."""
+            write_review(home/"Reviews"/name)
+            if title:
+                (home/"StudioData"/name).mkdir(parents=True)
+                (home/"StudioData"/name/"draft.json").write_text(json.dumps({"Views":[],"Title":title}),encoding="utf-8")
+        earlier("earlier","Renamed earlier")
+        earlier("twice")
+        (home/"Reviews"/".pending-half").mkdir()
+        (home/"StudioData"/"desktop-state.json").write_text("{}",encoding="utf-8")
+        (home/"Exports"/"Review - earlier").mkdir(parents=True)
+        (home/"Exports"/"Review - earlier"/"Change request.txt").write_text("Earlier",encoding="utf-8")
+        write_review(store.REVIEWS/"twice")
+        (store.DATA/"desktop-state.json").parent.mkdir()
+        (store.DATA/"desktop-state.json").write_text('{"last":"twice"}',encoding="utf-8")
+        ours=(store.REVIEWS/"twice"/"review.json").read_bytes()
+        theirs=(home/"Reviews"/"twice"/"review.json").read_bytes()
+        with patch.object(store,"APP",home):
+            assert store.bring_earlier_work()==0
+            moved=listing(home,files)
+            assert store.bring_earlier_work()==0 and listing(home,files)==moved
+        assert len(list((store.REVIEWS/"earlier").glob("*.png")))==7 and store.get_review("earlier")[0]["Title"]=="Renamed earlier"
+        # A name already taken in the new place is left on both sides, a folder and a file alike, and so is a write in progress.
+        assert sorted(p.name for p in (home/"Reviews").iterdir())==[".pending-half","twice"]
+        assert (store.REVIEWS/"twice"/"review.json").read_bytes()==ours and (home/"Reviews"/"twice"/"review.json").read_bytes()==theirs
+        assert (store.DATA/"desktop-state.json").read_text(encoding="utf-8")=='{"last":"twice"}'
+        assert [p.name for p in (home/"StudioData").iterdir()]==["desktop-state.json"]
+        assert sorted(p.name for p in store.REVIEWS.iterdir())==["earlier","twice"]
+        assert (store.EXPORTS/"Review - earlier"/"Change request.txt").read_text(encoding="utf-8")=="Earlier"
+        assert not (home/"Exports").exists()
+        # A MarkIt whose notes cannot move yet, because another program has one of them open, waits with them, whole.
+        earlier("held","Held back")
+        with patch.object(store,"APP",home):
+            with open(home/"StudioData"/"held"/"draft.json","rb"):
+                assert store.bring_earlier_work()==2
+                assert not (store.REVIEWS/"held").exists() and not (store.DATA/"held").exists()
+                assert (home/"Reviews"/"held"/"review.json").is_file() and (home/"StudioData"/"held"/"draft.json").is_file()
+            assert store.bring_earlier_work()==0
+        assert store.get_review("held")[0]["Title"]=="Held back" and not (home/"Reviews"/"held").exists()
+        # Notes copied to the new place by hand, and not moved, keep their MarkIt waiting, and counted, until it is copied too.
+        earlier("copied","Copied by hand")
+        shutil.copytree(home/"StudioData"/"copied",store.DATA/"copied")
+        with patch.object(store,"APP",home):
+            assert store.bring_earlier_work()==1 and not (store.REVIEWS/"copied").exists()
+            shutil.copytree(home/"Reviews"/"copied",store.REVIEWS/"copied")
+            assert store.bring_earlier_work()==0
+        assert store.get_review("copied")[0]["Title"]=="Copied by hand" and (home/"Reviews"/"copied"/"review.json").is_file()
+        # Told to save in the program's own folder, MarkIt moves nothing.
+        moved=listing(files)
+        with patch.object(store,"APP",files):
+            assert store.bring_earlier_work()==0
+        assert listing(files)==moved
+        # The editor does the move before it reads the library, so a MarkIt made earlier is in it from the start.
+        earlier("later")
+        seen,said=[],[]
+        def window(root):
+            root.withdraw()
+            seen.append(sorted(p.name for p in store.REVIEWS.iterdir()))
+            root.after(350,root.destroy)  # long enough for a warning to have come, had there been one
+        def warned(title,message,parent):
+            said.append(message)
+            parent.destroy()
+        with patch.object(store,"APP",home),patch.object(store,"FILES",files),patch.object(desktop,"Desktop",window), \
+             patch.object(desktop.messagebox,"showwarning",warned):
+            desktop.main()
+            assert seen==[["copied","earlier","held","later","twice"]] and not said
+            # What could not be moved is reported as MarkIt opens, with both folders named.
+            earlier("stuck","Stuck")
+            with open(home/"StudioData"/"stuck"/"draft.json","rb"):
+                desktop.main()
+            assert len(said)==1 and str(home) in said[0] and str(files) in said[0]
+            assert (home/"Reviews"/"stuck").exists() and not (store.REVIEWS/"stuck").exists() and len(seen)==2
+        # Started a second time while it is open, MarkIt moves nothing: the open one is using the folders.
+        kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+        kernel.CreateMutexW.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p]
+        kernel.CreateMutexW.restype=ctypes.c_void_p
+        kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+        key=hashlib.sha256(str(home).casefold().encode()).hexdigest()[:16]
+        open_already=kernel.CreateMutexW(None,False,"Local\\DraftmarkStudioDesktop-"+key)
+        try:
+            moved=listing(home,files)
+            with patch.object(store,"APP",home),patch.object(desktop,"TITLE","No such MarkIt window"), \
+                 patch.object(desktop,"Desktop",side_effect=AssertionError("a second window opened")), \
+                 patch.object(desktop.time,"sleep"):
+                desktop.main()
+            assert listing(home,files)==moved and (home/"Reviews"/"stuck").exists()
+        finally:
+            kernel.CloseHandle(open_already)
+        # The browser client's service does the move too, before it serves.
+        served=[]
+        class Service:
+            def __init__(self,*args):
+                pass
+            def serve_forever(self):
+                served.append(sorted(p.name for p in store.REVIEWS.iterdir()))
+        with patch.object(store,"APP",home),patch.object(store,"ThreadingHTTPServer",Service),patch.object(store,"open_studio"):
+            store.main()
+        assert served==[["copied","earlier","held","later","stuck","twice"]] and store.get_review("stuck")[0]["Title"]=="Stuck"
+        # The publisher's answer is taken only if its MarkIt is where the editor looks. One built before the move is not.
+        assert store.published(str(store.REVIEWS/"later")+"\r\n")=="later"
+        (store.REVIEWS/"half-written").mkdir()
+        for name in ("written-by-an-old-publisher","half-written"):
+            try:
+                store.published(str(home/"Reviews"/name))
+                raise AssertionError("views the editor cannot find should be reported")
+            except ValueError as error:
+                assert "Build.ps1" in str(error)
+        # The prompt for agents gives the build step while the publisher is missing, and while it is older than its source.
+        (home/"src").mkdir()
+        (home/"src"/"Review.cs").write_text("// source",encoding="utf-8")
+        with patch.object(store,"APP",home):
+            assert not desktop.publisher_ready() and "Build it first" in desktop.agent_prompt()
+            (home/"Draftmark.exe").write_bytes(b"")
+            assert desktop.publisher_ready() and "Build it first" not in desktop.agent_prompt()
+            os.utime(home/"src"/"Review.cs",(time.time()+60,time.time()+60))
+            assert not desktop.publisher_ready() and "older than its source" in desktop.agent_prompt()
+        # Where Windows cannot say where Documents is, the new place is not a full path, and nothing is moved to it.
+        earlier("nowhere")
+        here=os.getcwd()
+        os.chdir(tmp)
+        try:
+            with patch.object(store,"APP",home),patch.object(store,"REVIEWS",Path("Productivity Tools","MarkIt","Reviews")):
+                assert store.bring_earlier_work()==3  # this one, and the two whose names are taken only in the real new place
+            assert (home/"Reviews"/"nowhere").exists() and not Path("Productivity Tools").exists()
+        finally:
+            os.chdir(here)
+        # With MARKIT_FILES set, MarkIt is on trial: what was saved before stays beside the program, out of the trial's folder.
+        os.environ["MARKIT_FILES"]=str(Path(tmp)/"trial")
+        moved=listing(home,files)
+        with patch.object(store,"APP",home):
+            assert store.bring_earlier_work()==0
+        assert listing(home,files)==moved and (home/"Reviews"/"nowhere").exists()
+    print("PASS saved files: Documents\\Productivity Tools\\MarkIt, or where MARKIT_FILES says; earlier work moves there before the window opens, each MarkIt whole and nothing replaced, and not at all while MARKIT_FILES is set; what cannot move is reported; an old publisher is reported, and the prompt then asks for a new build")
+
+
 if __name__=="__main__":
     with patch("webbrowser.open",side_effect=AssertionError("Unexpected browser launch")), \
          patch("socket.socket",side_effect=AssertionError("Unexpected network listener")):
         test()
         check_first_run()
         check_first_run(writable=False)
+        check_saved_files()

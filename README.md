@@ -6,7 +6,7 @@ MarkIt turns a snip of your CAD window into a numbered change request that paste
 
 To start MarkIt from a plain clone of this repository, install Python 3.12 for Windows from python.org (it includes Tk and the `py` launcher), run `py -3.12 -m pip install Pillow` once, then run `pyw -3.12 .\MarkIt.pyw` in PowerShell from this folder. Installed with the Productivity Tools suite, MarkIt also has a row in **Productivity Tools** that starts it. The editor runs locally on the installed Windows Python 3.12 with Tk and Pillow. It reads your images and drafts directly from disk and opens no network connection. The **Draftmark.exe** publisher captures Onshape and STL views (see **Build from source**).
 
-MarkIt keeps everything it saves in this folder: the MarkIts and their views in **Reviews**, editable notes in **StudioData** and exported packets in **Exports**. Deleting the MarkIt folder deletes them, so to keep your work, copy those three folders somewhere else first.
+MarkIt keeps what it saves in `Documents\Productivity Tools\MarkIt`, not in the folder the program is in: the MarkIts and their views in **Reviews**, editable notes in **StudioData** and exported packets in **Exports**. Deleting the program's folder leaves them where they are. Until 7 December 2026 those three folders were inside the program's folder. MarkIt moves what is still there into Documents the next time it opens. If it cannot move something, because the program is on a different drive from Documents or another program has one of the files open, it says so as it opens. Then move what is in the three folders across yourself.
 
 The first time it opens, MarkIt shows an example: a drawn bracket in three views with four changes marked on it. Pictures you add while the example is open start a MarkIt of their own, so they never mix with the example's changes.
 
@@ -39,7 +39,7 @@ if ($LASTEXITCODE -ne 0) { throw 'MarkIt delivery failed.' }
 
 A successful publish prints the review directory. Onshape captures use the **Windows user** environment variables `ONSHAPE_ACCESS_KEY` and `ONSHAPE_SECRET_KEY` for read-only requests to `https://cad.onshape.com`. Each set of views references one Onshape microversion. Local imports and exports work offline.
 
-A Claude Code session with access to this folder can run the publisher itself to put new CAD views in front of you, and can read the latest packet in **Exports** after you choose **Copy content**. **Get an agent to add images** under **Add content** copies the instructions for the first of these as a prompt, with this folder's own paths in it.
+A Claude Code session that can run programs in this folder and write to `Documents\Productivity Tools\MarkIt` can run the publisher itself to put new CAD views in front of you. It can also read the latest packet in **Exports** there after you choose **Copy content**. **Get an agent to add images** under **Add content** copies the instructions for the first of these as a prompt, with this folder's own paths in it.
 
 ## Shortcuts
 
@@ -66,7 +66,7 @@ A Claude Code session with access to this folder can run the publisher itself to
 
 ## Build from source
 
-**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead; the editor uses only the one in this folder.
+**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead; the editor uses only the one in this folder. Build it again after updating MarkIt, with MarkIt closed: the editor and the publisher each work out where MarkIts are saved, so they must come from the same version.
 
 On a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder. Windows does not run a `.ps1` file directly by default, so the build goes through `powershell -ExecutionPolicy Bypass -File`, which changes no setting.
 
@@ -78,4 +78,4 @@ pyw -3.12 .\MarkIt.pyw
 
 The publisher is needed for STL and Onshape imports, and for an agent to send pictures to MarkIt itself. Each build makes a new, unsigned **Draftmark.exe**, and Windows Smart App Control, a Defender attack-surface-reduction rule (common on work PCs) or another antivirus can block or remove it. Smart App Control says *An Application Control policy has blocked this file*. In that case STL and Onshape views are unavailable and an agent cannot send pictures to MarkIt itself, while snips, pasted images and image files still work. Do not change security settings to get round it. Rebuilding makes another new file, which can be blocked the same way.
 
-Run `py -3.12 tests/desktop_check.py` to exercise the editor with generated test images. Set `MARKIT_SCALE` to a factor such as `1.5` to try the interface at another display scaling.
+Run `py -3.12 tests/desktop_check.py` to exercise the editor with generated test images. Set `MARKIT_SCALE` to a factor such as `1.5` to try the interface at another display scaling. Set `MARKIT_FILES` to the full path of a folder to have the editor and the publisher save there instead of in Documents. While it is set, MarkIt moves nothing out of its own folder, so a trial does not take your own MarkIts with it. MarkIts that an earlier version saved there stay there, and do not show, until MarkIt has been opened once without it.

@@ -57,12 +57,34 @@ def quoted(path):
     return "'"+str(path).translate(QUOTES)+"'"
 
 
+def publisher_ready():
+    """Whether Draftmark.exe is built, and from the source as it is now. One built before an update that changed
+    the source can save where this editor no longer looks."""
+    try:
+        built=(store.APP/"Draftmark.exe").stat().st_mtime
+        return all(source.stat().st_mtime<=built for source in (store.APP/"src").glob("*.cs"))
+    except OSError:
+        return False
+
+
+def left_behind():
+    """What MarkIt says as it opens when work an earlier version saved could not be moved to where it saves now."""
+    return "\n".join([
+        "MarkIt now keeps what it saves here:","",str(store.FILES),"",
+        "Some of what an earlier version saved could not be moved there. It is still in MarkIt's own folder, in Reviews, "
+        "StudioData and Exports:","",str(store.APP),"",
+        "Close any program that has those files open, then start MarkIt again. If that does not move them, for example "
+        "because the two folders are on different drives, move what is in each of the three folders into the folder of "
+        "the same name in the new place yourself."])
+
+
 def agent_prompt():
     """What Add content copies for an agent: how to send pictures of the design to this copy of MarkIt."""
     publisher=store.APP/"Draftmark.exe"
-    build=[] if publisher.is_file() else [
-        "MarkIt's publisher, Draftmark.exe, is not in that folder yet. Build it first with this PowerShell command. Build.ps1 "
-        "compiles MarkIt's own C# source, in its src folder, with the .NET compiler that comes with Windows:","",
+    build=[] if publisher_ready() else [
+        "MarkIt's publisher, Draftmark.exe, is not in that folder yet, or is older than its source. Build it first with this "
+        "PowerShell command. Build.ps1 compiles MarkIt's own C# source, in its src folder, with the .NET compiler that comes "
+        "with Windows:","",
         f"powershell -ExecutionPolicy Bypass -File {quoted(store.APP/'Build.ps1')} -OutputPath {quoted(publisher)}",""]
     return "\n".join([
         "Add pictures of the design we are working on to MarkIt, so that I can mark the changes I want on them. This needs "
@@ -1303,7 +1325,7 @@ class Desktop:
                                   capture_output=True,text=True,timeout=700,creationflags=subprocess.CREATE_NO_WINDOW)
             if result.returncode:
                 raise ValueError(result.stderr.strip() or "CAD import failed.")
-            return store.ident(Path(result.stdout.strip()).name)
+            return store.published(result.stdout)
         target=self.target()
         self.run_job("Preparing CAD views…",work,lambda rid:self.absorb(rid,target))
 
@@ -1530,7 +1552,7 @@ class Desktop:
         self.say("Copied a prompt. Paste it into an agent that can run commands on this PC.")
 
     def open_exports(self):
-        store.EXPORTS.mkdir(exist_ok=True)
+        store.EXPORTS.mkdir(parents=True,exist_ok=True)
         os.startfile(self.packet if self.packet and self.packet.exists() else store.EXPORTS)
 
     def close(self):
@@ -1580,8 +1602,11 @@ def main():
                     break
                 time.sleep(.05)
             return
+        left=store.bring_earlier_work()  # before the library is read, so that MarkIts made earlier are in it
         root=tk.Tk()
         Desktop(root)
+        if left:
+            root.after(200,lambda:messagebox.showwarning(TITLE,left_behind(),parent=root))
         root.mainloop()
     finally:
         kernel.CloseHandle.argtypes=[wintypes.HANDLE]
