@@ -66,7 +66,7 @@ A Claude Code session with access to this folder can run the publisher itself to
 
 ## Build from source
 
-**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead.
+**MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead; the editor uses only the one in this folder.
 
 On a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder. Windows does not run a `.ps1` file directly by default, so the build goes through `powershell -ExecutionPolicy Bypass -File`, which changes no setting.
 
