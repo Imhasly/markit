@@ -136,3 +136,21 @@ A **Draftmark.exe** built before this change still writes beside itself. The edi
 | The folder in Documents | With `MARKIT_FILES` not set, the editor named `Documents\Productivity Tools\MarkIt\Reviews`, and the new publisher, asked to export a MarkIt that does not exist, named the same folder in its error message. Nothing was written there. |
 
 Not exercised: a program folder on a different drive from Documents, where nothing is moved and the editor's message says what to do; a Documents folder kept in OneDrive, where the sync client can hold a file for a moment while MarkIt writes it; a PC where Windows cannot say where Documents is, on which both programs fall back to a folder relative to where they were started and nothing is moved; a Documents folder that Windows' Controlled folder access keeps Python from writing to, where the message about work left behind appears and its advice does not help; export names long enough to pass Windows' 260-character path limit, which a long Documents path brings closer; the native window's own export; and the editor opened on screen, including the message about work left behind, whose words and timing were checked with a stand-in for the window.
+
+## 2026-12-10 · A one-line install
+
+MarkIt had no installer of its own: its README gave the steps to start it from a plain clone, and nothing made a desktop icon. **install.ps1** is new. Pasted into PowerShell as one line, `irm https://raw.githubusercontent.com/Imhasly/markit/main/install.ps1 | iex`, it installs Git and Python 3.12 with winget if they are missing, fetches MarkIt into `Productivity Tools Suite\MarkIt` in the user folder (or into the folder that `PRODUCTIVITY_TOOLS` names, which is where the suite's own installer puts the other tools), installs Pillow, runs **Build.ps1** and puts a **MarkIt** icon on the desktop. Run from a copy of MarkIt it fetches nothing and sets that copy up, and it builds the publisher again when a source file is newer than it, as after a `git pull`. **AGENTS.md**, also new, is the same install written as steps for an AI agent. The README has an **Install** section in place of the paragraph about a plain clone.
+
+| Verified | Result |
+| --- | --- |
+| Parser | PowerShell's parser read **install.ps1** with no errors, and the file is plain ASCII. |
+| Pasted, nothing there yet | Run as text with no file behind it, as a pasted line is, with scratch folders for the suite and for the desktop: it fetched MarkIt from GitHub, built **Draftmark.exe** in MarkIt's folder, made the icon and ended with `MarkIt is installed.` |
+| Pasted again | It said `have     MarkIt`, built nothing and ended the same way. |
+| From the copy | Run as a file from the fetched copy, it fetched nothing and ended the same way with exit code 0. With one source file made newer than **Draftmark.exe**, it built the publisher again. |
+| The icon | It runs `pythonw.exe` with the copy's **MarkIt.pyw**, starts in the copy's folder and carries **src/Draftmark.ico**. Opened from it, with `MARKIT_FILES` naming a scratch folder, MarkIt showed its window. |
+| A misspelt option | The script stopped at the option and did nothing else. Run from the copy with `-Folder`, which has no use there, it stopped and said so. |
+| A folder in the way | Where a folder named **MarkIt** was not a copy of MarkIt, it stopped, said so and changed nothing. |
+| Python's path | The script asks `py` for Python's path as hex, because a path printed as text loses its accents on the way and nothing is found at what arrives. A path with an é and a ü in it, sent as hex, read back unchanged; the same text printed plainly did not. Taken out of the script and run on its own, the function gave this PC's Python. |
+| The PATH | The function that makes a fresh install findable, taken out and run on its own with a made-up PATH, kept that PATH's entries first, added the missing ones once, and changed nothing on a second run. |
+
+Not exercised: a PC without Git or Python, where winget installs them; a user folder with an accent in its name, for real; the Pillow step, because Pillow was already installed on the PC this was built on; and the line pasted for real, which puts the icon on the real desktop (the runs above named a scratch folder for it).

@@ -4,13 +4,32 @@ MarkIt turns a snip of your CAD window into a numbered change request that paste
 
 ![MarkIt with its example open: a sample bracket with changes marked on it](preview.png)
 
-To start MarkIt from a plain clone of this repository, install Python 3.12 for Windows from python.org (it includes Tk and the `py` launcher), run `py -3.12 -m pip install Pillow` once, then run `pyw -3.12 .\MarkIt.pyw` in PowerShell from this folder. Installed with the Productivity Tools suite, MarkIt also has a row in **Productivity Tools** that starts it. The editor runs locally on the installed Windows Python 3.12 with Tk and Pillow. It reads your images and drafts directly from disk and opens no network connection. The **Draftmark.exe** publisher captures Onshape and STL views (see **Build from source**).
+The editor runs locally on the installed Windows Python 3.12 with Tk and Pillow. It reads your images and drafts directly from disk and opens no network connection. The **Draftmark.exe** publisher captures Onshape and STL views (see **Build from source**).
 
 MarkIt keeps what it saves in `Documents\Productivity Tools\MarkIt`, not in the folder the program is in: the MarkIts and their views in **Reviews**, editable notes in **StudioData** and exported packets in **Exports**. Deleting the program's folder leaves them where they are. Until 7 December 2026 those three folders were inside the program's folder. MarkIt moves what is still there into Documents the next time it opens. If it cannot move something, because the program is on a different drive from Documents or another program has one of the files open, it says so as it opens. Then move what is in the three folders across yourself.
 
 The first time it opens, MarkIt shows an example: a drawn bracket in three views with four changes marked on it. Pictures you add while the example is open start a MarkIt of their own, so they never mix with the example's changes.
 
-MarkIt runs on its own. It is also one of the Productivity Tools suite: to install the whole suite, or have an AI agent install it, see https://github.com/Imhasly/productivity-tools (its `AGENTS.md` has the steps).
+## Install
+
+**The quick way.** Paste this one line into PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Imhasly/markit/main/install.ps1 | iex
+```
+
+It installs Git and Python 3.12 if they are missing, puts MarkIt in `Productivity Tools Suite\MarkIt` in your user folder, installs Pillow, which MarkIt draws with, builds the **Draftmark.exe** publisher and puts a **MarkIt** icon on the desktop. [`install.ps1`](install.ps1) is short; read it first if you like to know what a pasted command does.
+
+**With an AI agent** (Claude Code or similar). Point it at this repository and ask it to set MarkIt up. [`AGENTS.md`](AGENTS.md) gives it the steps, the checks and what to ask you first. It needs to be an agent that can run commands on your PC; a chat window alone cannot install anything.
+
+**By hand.** Install Python 3.12 for Windows from python.org (it includes Tk and the `py` launcher) and Git, then fetch MarkIt and run its installer from that copy, which installs Pillow, builds the publisher and makes the icon:
+
+```powershell
+git clone https://github.com/Imhasly/markit.git "$HOME\Productivity Tools Suite\MarkIt"
+powershell -ExecutionPolicy Bypass -File "$HOME\Productivity Tools Suite\MarkIt\install.ps1"
+```
+
+MarkIt runs on its own. It is also one of the Productivity Tools suite, where a row in **Productivity Tools** starts it too: to install the whole suite, see https://github.com/Imhasly/productivity-tools.
 
 ## Mark up a design
 
@@ -68,7 +87,9 @@ A Claude Code session that can run programs in this folder and write to `Documen
 
 **MarkIt.pyw** opens the desktop editor in **studio/desktop.py**. **studio/kit.py** holds its theme, display scaling, icons and controls. **studio/drawing.py** renders its on-screen annotations and exported images. **studio/logo.py** draws the MarkIt icon, which is original to this project: run as a script, it writes **src/Draftmark.ico** with each size drawn for itself. **Build.ps1** separately compiles the C# capture and publishing source into **Draftmark.exe** in this folder, where the editor looks for it, using the Windows .NET Framework compiler. `-OutputPath` writes it somewhere else instead; the editor uses only the one in this folder. Build it again after updating MarkIt, with MarkIt closed: the editor and the publisher each work out where MarkIts are saved, so they must come from the same version.
 
-On a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder. Windows does not run a `.ps1` file directly by default, so the build goes through `powershell -ExecutionPolicy Bypass -File`, which changes no setting.
+**install.ps1** is the one pasted line under **Install**: it gets Git, Python and this folder if they are missing, installs Pillow, runs **Build.ps1** and makes the desktop icon. Run from this folder, it fetches nothing and sets this copy up, and it builds the publisher again when a source file is newer than it. **AGENTS.md** is the same install written as steps for an AI agent.
+
+To do those steps yourself on a fresh Windows checkout, use Python 3.12 with Tk and run the following from the repository folder. Windows does not run a `.ps1` file directly by default, so the build goes through `powershell -ExecutionPolicy Bypass -File`, which changes no setting.
 
 ```powershell
 py -3.12 -m pip install Pillow
